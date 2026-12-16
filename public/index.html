@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="description" content="Monitore vulnerabilidades e estude as relações entre CVE, CPE, CWE e CAPEC.">
+    <title>Monitor de Vulnerabilidades — CVE Study Monitor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+    <script type="module" src="/js/app.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="CVE Study Monitor, início">
+        <span class="brand-mark" aria-hidden="true">C</span>
+        <span class="brand-copy">
+          <strong>CVE Study Monitor</strong>
+          <span>Inteligência de vulnerabilidades</span>
+        </span>
+      </a>
+      <div class="header-note"><span class="status-dot"></span> Monitoramento e estudo</div>
+    </header>
+
+    <main class="page-shell">
+      <section class="page-intro" aria-labelledby="page-title">
+        <p class="eyebrow">CENTRO DE VULNERABILIDADES</p>
+        <h1 id="page-title">Entenda o risco. Saiba como agir.</h1>
+        <p class="intro-copy">Acompanhe vulnerabilidades e conecte produtos afetados, causa técnica e padrões de ataque.</p>
+      </section>
+
+      <section class="inventory-panel panel" aria-label="Tecnologias do inventário">
+        <details id="inventory-details" open>
+          <summary>
+            <span class="summary-main">
+              <span class="summary-icon" aria-hidden="true">⌘</span>
+              <span><strong>Meu inventário de tecnologias</strong><small>Personalize as tecnologias para priorizar os riscos relevantes</small></span>
+            </span>
+            <span class="summary-meta"><span id="inventory-count">0 selecionadas</span><span class="chevron" aria-hidden="true"></span></span>
+          </summary>
+          <div class="inventory-content">
+            <div class="technology-chips" id="technology-chips" aria-label="Selecionar tecnologias"></div>
+            <form class="add-technology-form" id="add-technology-form">
+              <label class="sr-only" for="new-technology">Adicionar tecnologia ao inventário</label>
+              <input id="new-technology" name="technology" maxlength="40" placeholder="Adicionar tecnologia (ex.: Ubuntu)" autocomplete="off">
+              <button class="button button-secondary" type="submit">Adicionar</button>
+              <button class="button button-quiet" id="clear-technologies" type="button">Desmarcar tudo</button>
+            </form>
+          </div>
+        </details>
+      </section>
+
+      <section class="feed-section" aria-labelledby="feed-title">
+        <div class="feed-heading">
+          <div>
+            <p class="eyebrow">VISÃO GERAL</p>
+            <h2 id="feed-title">Vulnerabilidades recentes</h2>
+          </div>
+          <span class="results-count" id="results-count" aria-live="polite">Carregando…</span>
+        </div>
+
+        <form class="filters panel" id="filters-form" role="search">
+          <label class="search-control">
+            <span class="sr-only">Buscar por CVE, produto ou palavra-chave</span>
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="search-input" type="search" placeholder="Buscar por CVE, produto ou palavra-chave…" autocomplete="off">
+          </label>
+          <label class="filter-control">
+            <span>Gravidade</span>
+            <select id="severity-filter" name="severity">
+              <option>Todos</option>
+              <option>Crítico</option>
+              <option>Alto</option>
+              <option>Médio</option>
+              <option>Baixo</option>
+            </select>
+          </label>
+          <label class="filter-control attack-filter">
+            <span>Tipo de ataque</span>
+            <select id="attack-filter" name="attackType">
+              <option value="Todos">Todos os tipos</option>
+              <option>Ataque a Servidor / RCE</option>
+              <option>Engenharia Social / Client-Side</option>
+              <option>Injeção de Dados</option>
+              <option>Quebra de Acesso / Autenticação</option>
+              <option>Configuração Incorreta</option>
+            </select>
+          </label>
+        </form>
+
+        <div class="cve-grid" id="cve-grid" aria-live="polite" aria-busy="true">
+          <div class="loading-state"><span class="spinner" aria-hidden="true"></span>Carregando vulnerabilidades…</div>
+        </div>
+      </section>
+      <p class="data-note">Dados demonstrativos para estudo. Confirme sempre o impacto e a correção nos avisos oficiais.</p>
+    </main>
+
+    <div class="modal-backdrop" id="dossier-backdrop" hidden>
+      <section class="dossier-modal" id="dossier-modal" role="dialog" aria-modal="true" aria-labelledby="dossier-title">
+        <header class="dossier-header">
+          <div><p class="eyebrow">DOSSIÊ DE VULNERABILIDADE</p><h2 id="dossier-title">Detalhes do CVE</h2></div>
+          <button class="icon-button" id="close-dossier" type="button" aria-label="Fechar dossiê">×</button>
+        </header>
+        <div class="dossier-layout">
+          <div class="dossier-content" id="dossier-content"></div>
+          <aside class="tutor-panel" id="tutor-panel" aria-label="Tutor IA" aria-hidden="true">
+            <div class="tutor-header">
+              <div class="tutor-avatar" aria-hidden="true">IA</div>
+              <div><strong>Tutor de segurança</strong><span>Respostas didáticas sobre este CVE</span></div>
+              <button class="icon-button tutor-close" id="close-tutor" type="button" aria-label="Fechar tutor">×</button>
+            </div>
+            <div class="chat-messages" id="chat-messages" aria-live="polite">
+              <div class="chat-welcome"><strong>Vamos estudar esta falha?</strong><span>Posso explicar a causa, o impacto ou os passos de correção.</span></div>
+            </div>
+            <form class="chat-form" id="chat-form">
+              <label class="sr-only" for="chat-input">Sua pergunta para o Tutor IA</label>
+              <textarea id="chat-input" rows="1" maxlength="2000" placeholder="Pergunte sobre esta vulnerabilidade…" required></textarea>
+              <button class="send-button" type="submit" aria-label="Enviar pergunta"><span aria-hidden="true">↑</span></button>
+            </form>
+            <p class="chat-disclaimer">Tutor demonstrativo com respostas simuladas.</p>
+          </aside>
+        </div>
+      </section>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

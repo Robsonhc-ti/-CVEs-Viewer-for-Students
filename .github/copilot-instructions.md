@@ -1,62 +1,41 @@
-# Diretrizes permanentes do projeto cve-study-monitor
+# Diretrizes do Projeto: CVE Enterprise & Study Monitor
 
-## Objetivo do projeto
+## 1. Visão Geral
+Aplicação web responsiva (Mobile-First e Desktop) em Português (Brasil) com tom corporativo e profissional por padrão, unindo **Gestão Prática de Vulnerabilidades** com **Estudo Didático de Cibersegurança** (conectando `CVE → CPE → CWE → CAPEC`).
 
-- Desenvolver um sistema web responsivo, com abordagem **Mobile-First** e suporte completo a desktop.
-- A aplicação deve ajudar estudantes e profissionais a monitorar e estudar vulnerabilidades em Português (Brasil), de forma clara e didática.
-- Os dados devem conectar, em uma leitura unificada, **CVE -> CPE -> CWE -> CAPEC**, explicando a vulnerabilidade, os produtos afetados, a fraqueza relacionada e os padrões de ataque associados.
-- O chat tutor deve oferecer apoio contextual por meio da Gemini e considerar o contexto da vulnerabilidade selecionada pelo usuário.
-- O projeto deve estar preparado para evoluir até um uso corporativo, sem introduzir complexidade incompatível com a fase atual.
+## 2. Stack e Fase Atual
+- **Backend:** Node.js (`"type": "module"`) com Express.
+- **Frontend:** HTML5 semântico, CSS3 moderno (variáveis CSS, Grid/Flexbox, sem frameworks externos) e Vanilla JavaScript (ES Modules).
+- **Fase Atual:** Front-end funcional completo + rotas locais no Express servindo dados simulados (`src/data/mockCves.js` e resposta simulada do Tutor IA). **Não conectar PostgreSQL nem APIs externas (NVD/Gemini) nesta etapa**, mas manter os serviços isolados em `src/services/` para fácil integração futura.
 
-## Stack e arquitetura
+## 3. Identidade Visual (Dark Mode Limpo)
+- **Fundo Principal:** `#0F172A` | **Superfície de Cards:** `#1E293B` | **Bordas:** `#334155`
+- **Texto Principal:** `#F8FAFC` | **Texto Secundário:** `#94A3B8`
+- **Tipografia:** `'Inter'` para textos gerais; `'JetBrains Mono'` para IDs técnicos (`CVE`, `CWE`, `CAPEC`, `CPE`).
+- **Badges de Status:**
+  - Crítico: `#EF4444` | Alto: `#F97316` | Médio: `#EAB308` | Baixo: `#3B82F6`
+  - Zero-Day / Exploração Ativa: `#A855F7`
+  - Tecnologia Afetada (Match Inventário): `#10B981`
 
-- Utilize **Node.js** com **ES Modules**: mantenha `"type": "module"` no `package.json`.
-- Utilize **Express** no backend.
-- Utilize **HTML5 semântico**, **CSS3 moderno** e **JavaScript Vanilla** com módulos ES no frontend.
-- Não utilize frameworks ou bibliotecas de interface externas enquanto não houver uma necessidade explícita.
-- A fase atual é a construção do esqueleto do projeto e a validação dos fluxos com dados simulados.
-- Os dados simulados devem ficar organizados em `mockData.js` ou em módulos equivalentes claramente identificados.
-- Banco de dados, APIs externas e integrações reais devem ser encapsulados para serem adicionados posteriormente, sem acoplar o fluxo principal à implementação específica.
+## 4. Regras de Interface e Negócio (Obrigatórias)
+- **Cabeçalho Limpo:** Não incluir botões de "Modo Corporativo", "Meu Ambiente" ou "Tutor IA" no topo global. O tom corporativo é padrão em toda a interface.
+- **Painel Retrátil de Tecnologias (Accordion):** Logo acima do feed, um painel retrátil onde o usuário marca/desmarca chips de tecnologias (ex: `Windows`, `Nginx`, `PostgreSQL`, `Fortinet`, `Linux`, `Docker`), adiciona novas via campo de texto (salvo em `localStorage`) e tem um botão **"Desmarcar tudo"**.
+- **Ordenação e Badges dos Cards:**
+  - Ordenar sempre exibindo **primeiro** os CVEs que afetam alguma tecnologia selecionada (do mais recente para o mais antigo), seguidos pelos demais CVEs (também do mais recente para o mais antigo).
+  - Exibir o selo da tecnologia afetada (ex: `Afeta: Windows`) **ao lado do vetor de ataque** no card quando houver match com as tecnologias selecionadas.
+- **Filtros do Feed:**
+  - Busca por texto/ID.
+  - Gravidade: `"Todos"`, `"Crítico"`, `"Alto"`, `"Médio"`, `"Baixo"`.
+  - Tipo de Ataque: `"Todos"`, `"Ataque a Servidor / RCE"`, `"Engenharia Social / Client-Side"`, `"Injeção de Dados"`, `"Quebra de Acesso / Autenticação"`, `"Configuração Incorreta"`.
+- **Dossiê Unificado (Ao abrir um CVE):** Deve seguir exatamente esta ordem vertical:
+  1. **Produtos Afetados (CPE):** Destacando primeiro as tecnologias que batem com o inventário selecionado, seguidas pelos demais sistemas/versões.
+  2. **Resumo do CVE:** Explicação corporativa clara, nota CVSS e vetor de ataque.
+  3. **Como Resolver (1 a 2 passos):** Solução definitiva (Patch) e/ou contorno temporário (Mitigação).
+  4. **Estudo da Falha (CWE + CAPEC):** Causa raiz (CWE) conectada aos padrões de ataque (CAPEC).
+  5. **Links Confiáveis:** Referências oficiais.
+  6. **Botão Interno "Tirar dúvidas com Tutor IA":** Abre o chat lateral (Desktop) ou tela cheia (Mobile) já contextualizado no CVE aberto.
+- **Chat Tutor IA:** Stateless (histórico mantido apenas na memória da sessão do navegador, sem banco de dados).
 
-## Regras de domínio e classificação
-
-- Todo texto visível na interface deve estar em **Português (Brasil)**, com linguagem clara, simples e didática.
-- Cada vulnerabilidade deve ser classificada exclusivamente em uma destas categorias de ataque:
-  1. `"Ataque a Servidor / RCE"`
-  2. `"Engenharia Social / Client-Side"`
-  3. `"Injeção de Dados"`
-  4. `"Quebra de Acesso / Autenticação"`
-  5. `"Configuração Incorreta"`
-- Preserve os nomes oficiais das categorias exatamente como escritos acima.
-- Não misture categorias, crie sinônimos de classificação ou atribua mais de uma categoria a uma vulnerabilidade.
-- O chat tutor deve operar de forma **stateless** no servidor.
-- O histórico do chat deve permanecer apenas na sessão do navegador, sem persistência pesada em banco de dados.
-- Ao implementar o tutor contextual, envie ao modelo apenas o contexto necessário da vulnerabilidade atual e o histórico leve necessário para a interação.
-- Não exponha chaves de API, credenciais ou dados sensíveis no frontend ou no repositório.
-
-## Padrões de código
-
-- Prefira código modular, com funções pequenas e responsabilidade única.
-- Use nomes claros e significativos para variáveis, funções, arquivos e módulos.
-- Separe responsabilidades: dados simulados, lógica de domínio, controladores, serviços e apresentação devem permanecer distintos quando aplicável.
-- Mantenha módulos frontend e backend em ES Modules e siga os padrões já existentes no projeto.
-- Evite duplicação de lógica e reutilize utilitários somente quando isso reduzir claramente complexidade.
-- Evite dependências desnecessárias e prefira recursos nativos compatíveis com Node.js.
-- Preserve compatibilidade com hospedagem Node.js compartilhada, especialmente a **Hostinger**, evitando requisitos privilegiados, processos em segundo plano obrigatórios e configurações não suportadas.
-- Priorize solução simples, previsível e fácil de manter a uma complexidade antecipada.
-
-## Interface e experiência
-
-- Desenvolva a interface com HTML semântico e CSS responsivo.
-- Comece pelos requisitos móveis e valide a mesma leitura de dados em telas maiores.
-- Garanta navegação por teclado, foco visível e estrutura lógica de títulos.
-- Use mensagens de erro, estados vazios e estados de carregamento em Português (Brasil).
-- Mantenha hierarquia visual clara para explicar relações entre CVE, CPE, CWE e CAPEC.
-- Evite elementos visuais puramente decorativos quando eles não contribuírem para o estudo ou entendimento da vulnerabilidade.
-
-## Implementação futura
-
-- Banco de dados e APIs externas devem ser introduzidos por meio de interfaces ou serviços substituíveis.
-- Os módulos que usam dados simulados devem poder trocar a fonte de dados sem exigir alterações amplas na interface.
-- Integrações com CVE, CPE, CWE, CAPEC e Gemini devem ser tratadas como integrações externas isoladas.
-- Inclua validação de entrada e tratamento explícito de erros em serviços e endpoints.
+## 5. Padrões de Código
+- Todo texto visível ao usuário deve estar em Português (Brasil).
+- Código modular, funções pequenas e compatível com hospedagem Node.js compartilhada.
