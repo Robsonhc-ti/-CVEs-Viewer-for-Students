@@ -8,14 +8,20 @@ Aplicação web responsiva (Mobile-First e Desktop) em Português (Brasil) com t
 - **Frontend:** HTML5 semântico, CSS3 moderno (variáveis CSS, Grid/Flexbox, sem frameworks externos) e Vanilla JavaScript (ES Modules).
 - **Fase Atual:** Front-end funcional completo + rotas locais no Express servindo dados simulados (`src/data/mockCves.js` e resposta simulada do Tutor IA). **Não conectar PostgreSQL nem APIs externas (NVD/Gemini) nesta etapa**, mas manter os serviços isolados em `src/services/` para fácil integração futura.
 
-## 3. Identidade Visual (Dark Mode Limpo)
-- **Fundo Principal:** `#0F172A` | **Superfície de Cards:** `#1E293B` | **Bordas:** `#334155`
-- **Texto Principal:** `#F8FAFC` | **Texto Secundário:** `#94A3B8`
+## 3. Identidade Visual (Tema Claro Corporativo)
+- **Fundo Principal:** `#F8FAFC` (Branco Gelo) | **Superfícies:** `#FFFFFF` (Branco Puro) | **Bordas:** `#E2E8F0`
+- Cards, painel retrátil, campos e modais devem usar superfície branca, bordas sutis e sombra suave (`0 1px 3px rgba(15, 23, 42, 0.06)`).
+- **Cabeçalho:** fundo branco com títulos em Azul Marinho `#0F172A`, mantendo texto e metadados legíveis.
+- **Títulos:** Azul Marinho `#0F172A` | **Texto principal:** Grafite Escuro `#1E293B` | **Texto secundário/metadados:** Cinza Ardósia `#475569` ou `#64748B`
+- **Destaque:** Azul Royal `#2563EB` | **Hover:** `#1D4ED8` para botões primários, links, foco de campos e elementos ativos.
 - **Tipografia:** `'Inter'` para textos gerais; `'JetBrains Mono'` para IDs técnicos (`CVE`, `CWE`, `CAPEC`, `CPE`).
-- **Badges de Status:**
-  - Crítico: `#EF4444` | Alto: `#F97316` | Médio: `#EAB308` | Baixo: `#3B82F6`
-  - Zero-Day / Exploração Ativa: `#A855F7`
-  - Tecnologia Afetada (Match Inventário): `#10B981`
+- **Badges semânticos:** usar fundos pastel, texto e bordas com contraste adequado:
+  - Crítico: fundo `#FEE2E2`, texto `#B91C1C`, borda `#FECACA`
+  - Alto: fundo `#FFEDD5`, texto `#C2410C`, borda `#FED7AA`
+  - Médio: fundo `#FEF3C7`, texto `#B45309`, borda `#FDE68A`
+  - Baixo: fundo `#DBEAFE`, texto `#1D4ED8`, borda `#BFDBFE`
+  - Zero-Day / Exploração Ativa: fundo `#F3E8FF`, texto `#7E22CE`, borda `#E9D5FF`
+  - Tecnologia Afetada / Chip Selecionado: fundo `#DCFCE7`, texto `#15803D`, borda `#BBF7D0`
 
 ## 4. Regras de Interface e Negócio (Obrigatórias)
 - **Cabeçalho Limpo:** Não incluir botões de "Modo Corporativo", "Meu Ambiente" ou "Tutor IA" no topo global. O tom corporativo é padrão em toda a interface.
