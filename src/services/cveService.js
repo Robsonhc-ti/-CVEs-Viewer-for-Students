@@ -1,11 +1,22 @@
 import { mockCves } from '../data/mockCves.js';
+import { normalizeNvdCve } from './classifierService.js';
+import { getKevCveIds } from './kevService.js';
 
-export function listCves(filters = {}) {
+const NVD_URL = 'https://services.nvd.nist.gov/rest/json/cves/2.0';
+const CACHE_TTL_MS = 15 * 60 * 1000;
+const REQUEST_TIMEOUT_MS = 12000;
+
+let cachedCves = null;
+let cacheExpiresAt = 0;
+let pendingRefresh = null;
+
+export async function listCves(filters = {}) {
+  const cves = await getRecentCves();
   const search = normalize(filters.search ?? '');
   const severity = filters.severity ?? 'Todos';
   const attackType = filters.attackType ?? 'Todos';
 
-  return mockCves.filter((cve) => {
+  return cves.filter((cve) => {
     const matchesSearch =
       !search ||
       normalize(
@@ -13,6 +24,7 @@ export function listCves(filters = {}) {
           cve.id,
           cve.title,
           cve.description,
+          cve.sourceDescription,
           cve.attackType,
           ...cve.cpes.map(({ technology, product }) => `${technology} ${product}`),
         ].join(' '),
@@ -26,8 +38,83 @@ export function listCves(filters = {}) {
   });
 }
 
-export function getCveById(id) {
-  return mockCves.find((cve) => cve.id.toLowerCase() === String(id).toLowerCase()) ?? null;
+export async function getCveById(id) {
+  const normalizedId = String(id).toUpperCase();
+  const current = await getRecentCves();
+  const recent = current.find((cve) => cve.id === normalizedId);
+  if (recent) return recent;
+
+  const mock = mockCves.find((cve) => cve.id.toUpperCase() === normalizedId);
+  if (mock) return mock;
+  if (!/^CVE-\d{4}-\d{4,}$/.test(normalizedId)) return null;
+
+  try {
+    const data = await fetchNvd({ cveId: normalizedId });
+    const item = data.vulnerabilities?.[0];
+    if (!item) return null;
+    return normalizeNvdCve(item, await getKevCveIds());
+  } catch (error) {
+    console.warn(`Não foi possível buscar ${normalizedId} na NVD: ${error.message}`);
+    return null;
+  }
+}
+
+async function getRecentCves() {
+  if (cachedCves && Date.now() < cacheExpiresAt) return cachedCves;
+  if (pendingRefresh) return pendingRefresh;
+
+  pendingRefresh = refreshRecentCves()
+    .then((cves) => {
+      cachedCves = cves;
+      cacheExpiresAt = Date.now() + CACHE_TTL_MS;
+      return cves;
+    })
+    .finally(() => {
+      pendingRefresh = null;
+    });
+
+  return pendingRefresh;
+}
+
+async function refreshRecentCves() {
+  try {
+    const [data, kevIds] = await Promise.all([fetchNvd(), getKevCveIds()]);
+    return (data.vulnerabilities ?? [])
+      .map((item) => normalizeNvdCve(item, kevIds))
+      .sort((first, second) => second.date.localeCompare(first.date));
+  } catch (error) {
+    console.warn(`Falha ao consultar a NVD; usando dados simulados: ${error.message}`);
+    return [...mockCves].sort((first, second) => second.date.localeCompare(first.date));
+  }
+}
+
+async function fetchNvd(extraParams = {}) {
+  const now = new Date();
+  const start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const url = new URL(NVD_URL);
+
+  if (!extraParams.cveId) {
+    url.searchParams.set('pubStartDate', start.toISOString().replace(/\.\d{3}Z$/, 'Z'));
+    url.searchParams.set('pubEndDate', now.toISOString().replace(/\.\d{3}Z$/, 'Z'));
+    url.searchParams.set('resultsPerPage', '2000');
+  }
+  for (const [key, value] of Object.entries(extraParams)) {
+    url.searchParams.set(key, value);
+  }
+
+  const headers = { Accept: 'application/json' };
+  if (process.env.NVD_API_KEY?.trim()) headers.apiKey = process.env.NVD_API_KEY.trim();
+
+  const response = await fetch(url, {
+    headers,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`NVD respondeu com HTTP ${response.status}.`);
+  const data = await response.json();
+  if (!Array.isArray(data.vulnerabilities)) {
+    throw new Error('A resposta da NVD não contém uma lista de vulnerabilidades.');
+  }
+  return data;
 }
 
 function normalize(value) {

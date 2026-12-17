@@ -198,10 +198,44 @@ function openDossier(id) {
   elements.chatMessages.innerHTML = '<div class="chat-welcome"><strong>Vamos estudar esta falha?</strong><span>Posso explicar a causa, o impacto ou os passos de correção.</span></div>';
   elements.tutorPanel.classList.remove('is-open');
   elements.tutorPanel.setAttribute('aria-hidden', 'true');
-  elements.dossierContent.querySelector('#open-tutor').addEventListener('click', openTutor);
+  bindDossierTutorButton();
   elements.backdrop.hidden = false;
   document.body.classList.add('modal-open');
   elements.closeDossier.focus();
+  elements.dossierContent.setAttribute('aria-busy', 'true');
+  loadDossierDetails(id);
+}
+
+async function loadDossierDetails(id) {
+  try {
+    const response = await fetch(`/api/cves/${encodeURIComponent(id)}/detalhes`);
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Não foi possível carregar os detalhes.');
+    if (activeCve?.id !== id) return;
+
+    const details = result.data;
+    const detailedCve = {
+      ...activeCve,
+      description: details.resumoTraduzido || activeCve.description,
+      solucoes: details.solucoes?.length ? details.solucoes : activeCve.solucoes,
+      cwe: {
+        ...activeCve.cwe,
+        title: details.cweTitle || activeCve.cwe.title,
+        description: details.cweExplicacao || activeCve.cwe.description,
+      },
+      capecs: details.capecs ?? activeCve.capecs,
+    };
+    elements.dossierContent.innerHTML = renderDossier(detailedCve);
+    bindDossierTutorButton();
+  } catch (error) {
+    if (activeCve?.id === id) showToast(error.message);
+  } finally {
+    if (activeCve?.id === id) elements.dossierContent.setAttribute('aria-busy', 'false');
+  }
+}
+
+function bindDossierTutorButton() {
+  elements.dossierContent.querySelector('#open-tutor').addEventListener('click', openTutor);
 }
 
 function renderDossier(cve) {

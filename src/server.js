@@ -3,6 +3,7 @@ import express from 'express';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listCves, getCveById } from './services/cveService.js';
+import { getCveDetails } from './services/cveDetailsService.js';
 import { createTutorReply } from './services/tutorService.js';
 
 const app = express();
@@ -21,7 +22,7 @@ const severities = new Set(['Todos', 'Crítico', 'Alto', 'Médio', 'Baixo']);
 app.use(express.json({ limit: '32kb' }));
 app.use(express.static(publicDirectory));
 
-app.get('/api/cves', (request, response) => {
+app.get('/api/cves', async (request, response, next) => {
   const { search = '', severity = 'Todos', attackType = 'Todos' } = request.query;
 
   if (typeof search !== 'string' || typeof severity !== 'string' || typeof attackType !== 'string') {
@@ -32,10 +33,24 @@ app.get('/api/cves', (request, response) => {
     return response.status(400).json({ error: 'Gravidade ou tipo de ataque inválido.' });
   }
 
-  return response.json({ data: listCves({ search, severity, attackType }) });
+  try {
+    return response.json({ data: await listCves({ search, severity, attackType }) });
+  } catch (error) {
+    return next(error);
+  }
 });
 
-app.post('/api/tutor/chat', (request, response) => {
+app.get('/api/cves/:id/detalhes', async (request, response, next) => {
+  try {
+    const cve = await getCveById(request.params.id);
+    if (!cve) return response.status(404).json({ error: 'O CVE informado não foi encontrado.' });
+    return response.json({ data: await getCveDetails(cve) });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.post('/api/tutor/chat', async (request, response, next) => {
   const { cveId, message, history = [] } = request.body ?? {};
 
   if (typeof cveId !== 'string' || typeof message !== 'string' || !message.trim()) {
@@ -46,12 +61,16 @@ app.post('/api/tutor/chat', (request, response) => {
     return response.status(400).json({ error: 'A mensagem ou o histórico excede o limite permitido.' });
   }
 
-  const cve = getCveById(cveId);
-  if (!cve) {
-    return response.status(404).json({ error: 'O CVE informado não foi encontrado.' });
-  }
+  try {
+    const cve = await getCveById(cveId);
+    if (!cve) {
+      return response.status(404).json({ error: 'O CVE informado não foi encontrado.' });
+    }
 
-  return response.json(createTutorReply({ cve, message, history }));
+    return response.json(await createTutorReply({ cve, message, history }));
+  } catch (error) {
+    return next(error);
+  }
 });
 
 app.use((error, request, response, next) => {

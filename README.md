@@ -5,15 +5,18 @@ Aplicação local para monitoramento didático de vulnerabilidades, conectando C
 ## Executar localmente
 
 1. Instale uma versão LTS do Node.js.
-2. Copie `.env.example` para `.env` e ajuste `PORT` se necessário.
+2. Copie `.env.example` para `.env`, ajuste `PORT` se necessário e configure as chaves `GEMINI_API_KEY` e `NVD_API_KEY` para habilitar as integrações.
 3. Instale as dependências com `npm install`.
 4. Inicie o servidor com `npm start` e abra `http://localhost:3000`.
 
-O projeto usa dados demonstrativos em `src/data/mockCves.js`; não consulta banco de dados nem serviços externos. Confirme versões, impacto e recomendações nos avisos oficiais antes de usar os dados para decisões operacionais.
+O feed consulta a NVD 2.0 para CVEs publicados nos últimos sete dias e cruza os resultados com o catálogo público CISA KEV. As respostas NVD ficam em cache por 15 minutos e o catálogo KEV por uma hora. Se a NVD estiver indisponível, a aplicação usa os dados demonstrativos de `src/data/mockCves.js`.
+
+O Gemini (`gemini-2.5-flash`) gera o resumo em Português, recomendações, explicação CWE, relações CAPEC e respostas contextuais do tutor. Sem chave ou diante de falha do serviço, o backend usa o conteúdo local e registra um aviso no console. Os resultados de dossiê ficam em cache em memória por CVE. Não há banco de dados; confirme versões, impacto e recomendações nos avisos oficiais antes de decisões operacionais.
 
 ## Rotas locais
 
-- `GET /api/cves`: lista os CVEs demonstrativos; aceita `search`, `severity` e `attackType` como filtros opcionais.
-- `POST /api/tutor/chat`: recebe `cveId`, `message` e `history` e retorna uma explicação simulada contextual.
+- `GET /api/cves`: lista os CVEs recentes da NVD (ou os dados simulados em fallback); aceita `search`, `severity` e `attackType` como filtros opcionais.
+- `GET /api/cves/:id/detalhes`: retorna o dossiê enriquecido com resumo, soluções, CWE e CAPEC.
+- `POST /api/tutor/chat`: recebe `cveId`, `message` e `history` e retorna uma resposta contextual do tutor.
 
 O histórico do tutor existe somente na memória da sessão do navegador.
