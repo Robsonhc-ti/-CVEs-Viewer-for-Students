@@ -14,6 +14,10 @@ export function isGeminiConfigured() {
   return Boolean(process.env.GEMINI_API_KEY?.trim());
 }
 
+export function requiresFeedTranslation(cve) {
+  return appearsEnglish(cve.titulo ?? cve.title) || appearsEnglish(cve.resumo ?? cve.description);
+}
+
 export async function traduzirLoteCves(cves) {
   if (!Array.isArray(cves)) throw new TypeError('A lista de CVEs para tradução precisa ser um array.');
 
@@ -21,8 +25,7 @@ export async function traduzirLoteCves(cves) {
   const pending = cves.filter((cve) => {
     const id = normalizeCveId(cve?.id);
     if (!id || cacheTraducoesFeed.has(id) || pendingIds.has(id)) return false;
-    const shouldTranslate = appearsEnglish(cve.titulo ?? cve.title) || appearsEnglish(cve.resumo ?? cve.description);
-    if (!shouldTranslate) return false;
+    if (!requiresFeedTranslation(cve)) return false;
     pendingIds.add(id);
     return true;
   });
@@ -60,7 +63,9 @@ export async function traduzirLoteCves(cves) {
           typeof translation.titulo === 'string' &&
           translation.titulo.trim() &&
           typeof translation.resumo === 'string' &&
-          translation.resumo.trim()
+          translation.resumo.trim() &&
+          !appearsEnglish(translation.titulo) &&
+          !appearsEnglish(translation.resumo)
         ) {
           cacheTraducoesFeed.set(id, {
             titulo: translation.titulo.trim(),

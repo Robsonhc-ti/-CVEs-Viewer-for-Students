@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { listCves, getCveById } from './services/cveService.js';
 import { getCveDetails } from './services/cveDetailsService.js';
 import { createTutorReply } from './services/tutorService.js';
+import { initDatabase } from './config/database.js';
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -82,6 +83,8 @@ app.use((error, request, response, next) => {
   }
   return next(error);
 });
+
+await initDatabase();
 
 app.listen(port, () => {
   console.log(`Servidor disponível em http://localhost:${port}`);

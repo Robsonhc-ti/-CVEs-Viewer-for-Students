@@ -6,7 +6,7 @@ Aplicação web responsiva (Mobile-First e Desktop) em Português (Brasil) com t
 ## 2. Stack e Fase Atual
 - **Backend:** Node.js (`"type": "module"`) com Express.
 - **Frontend:** HTML5 semântico, CSS3 moderno (variáveis CSS, Grid/Flexbox, sem frameworks externos) e Vanilla JavaScript (ES Modules).
-- **Fase Atual:** Front-end funcional completo + backend Express integrado à NVD API 2.0, ao catálogo público CISA KEV e ao Google Gemini. Use cache em memória e mantenha dados simulados em `src/data/mockCves.js` como fallback quando a NVD estiver indisponível. **Não conectar PostgreSQL nesta etapa.**
+- **Fase Atual:** Front-end funcional completo + backend Express integrado à NVD API 2.0, ao catálogo público CISA KEV, ao Google Gemini e ao MySQL da Hostinger via `DATABASE_URL`. Crie `vulnerabilidades` e `estudos_ia` na inicialização; persista CVEs traduzidos e dossiês gerados e reutilize os registros existentes. Sem conexão MySQL, mantenha o fallback em memória e os dados simulados em `src/data/mockCves.js` para indisponibilidade da NVD. **Não conectar PostgreSQL nesta etapa.**
 - **Integrações externas:** Mantenha chamadas à NVD, CISA KEV e Gemini isoladas em serviços de `src/services/`; use o SDK oficial `@google/genai` com o modelo `gemini-3.5-flash-lite`. Segredos devem ser lidos do ambiente e nunca expostos ao frontend. O tutor deve permanecer stateless no servidor, recebendo o histórico mantido pelo navegador.
 
 ## 3. Identidade Visual (Tema Claro Corporativo)

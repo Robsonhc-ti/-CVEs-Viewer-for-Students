@@ -1,6 +1,7 @@
 import { mockCves } from '../data/mockCves.js';
+import { getCachedVulnerabilityTexts, saveVulnerabilities } from '../config/database.js';
 import { normalizeNvdCve } from './classifierService.js';
-import { traduzirLoteCves } from './geminiService.js';
+import { requiresFeedTranslation, traduzirLoteCves } from './geminiService.js';
 import { getKevCveIds } from './kevService.js';
 
 const NVD_URL = 'https://services.nvd.nist.gov/rest/json/cves/2.0';
@@ -78,16 +79,38 @@ async function getRecentCves() {
 }
 
 async function refreshRecentCves() {
+  let cves;
   try {
     const [data, kevIds] = await Promise.all([fetchNvd(), getKevCveIds()]);
-    const cves = (data.vulnerabilities ?? [])
+    cves = (data.vulnerabilities ?? [])
       .map((item) => normalizeNvdCve(item, kevIds))
       .sort((first, second) => second.date.localeCompare(first.date));
-    return await traduzirLoteCves(cves);
   } catch (error) {
     console.error('Falha ao consultar a NVD; usando dados simulados:', error);
-    return [...mockCves].sort((first, second) => second.date.localeCompare(first.date));
+    cves = [...mockCves].sort((first, second) => second.date.localeCompare(first.date));
   }
+
+  const savedTexts = await getCachedVulnerabilityTexts(cves.map(({ id }) => id));
+  const untranslated = cves.filter(({ id }) => !savedTexts.has(id.toUpperCase()));
+  const translated = await traduzirLoteCves(untranslated);
+  const translatedById = new Map(translated.map((cve) => [cve.id.toUpperCase(), cve]));
+
+  const readyCves = cves.map((cve) => {
+    const saved = savedTexts.get(cve.id.toUpperCase());
+    if (saved) {
+      return {
+        ...cve,
+        title: saved.titulo,
+        titulo: saved.titulo,
+        description: saved.resumo,
+        resumo: saved.resumo,
+      };
+    }
+    return translatedById.get(cve.id.toUpperCase()) ?? cve;
+  });
+
+  await saveVulnerabilities(readyCves.filter((cve) => !requiresFeedTranslation(cve)));
+  return readyCves;
 }
 
 async function fetchNvd(extraParams = {}) {

@@ -63,6 +63,7 @@ export function normalizeNvdCve(item, kevIds = new Set()) {
     titulo: title,
     severity: metrics.severity,
     cvss: metrics.score,
+    cvssVector: metrics.vector,
     attackVector: formatAttackVector(metrics.vector),
     attackType,
     tipoAtaque: attackType,

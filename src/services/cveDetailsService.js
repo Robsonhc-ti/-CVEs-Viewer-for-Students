@@ -1,13 +1,22 @@
 import { generateCveDetails, isGeminiConfigured } from './geminiService.js';
+import { getCachedStudy, getCachedVulnerabilityTexts, saveStudy, saveVulnerabilities } from '../config/database.js';
 
 const detailsCache = new Map();
 
 export async function getCveDetails(cve) {
+  const savedDetails = await getCachedStudy(cve.id);
+  if (savedDetails) {
+    const details = { ...savedDetails, cweTitle: cve.cwe?.title ?? 'Fraqueza reportada pela NVD' };
+    detailsCache.set(cve.id, details);
+    return details;
+  }
   if (detailsCache.has(cve.id)) return detailsCache.get(cve.id);
 
   let details;
+  let generatedByGemini = false;
   try {
     details = validateDetails(await generateCveDetails(cve), cve);
+    generatedByGemini = true;
   } catch (error) {
     const source = isGeminiConfigured() ? 'Gemini' : 'Gemini (chave ausente)';
     console.warn(`${source} indisponível para ${cve.id}; usando detalhes locais: ${error.message}`);
@@ -15,6 +24,17 @@ export async function getCveDetails(cve) {
   }
 
   detailsCache.set(cve.id, details);
+  if (generatedByGemini) {
+    const savedCveTexts = await getCachedVulnerabilityTexts([cve.id]);
+    if (!savedCveTexts.has(cve.id.toUpperCase())) {
+      await saveVulnerabilities([{
+        ...cve,
+        description: details.resumoTraduzido,
+        resumo: details.resumoTraduzido,
+      }]);
+    }
+    await saveStudy(cve.id, details);
+  }
   return details;
 }
 
