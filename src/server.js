@@ -84,8 +84,14 @@ app.use((error, request, response, next) => {
   return next(error);
 });
 
-await initDatabase();
+async function startServer() {
+  await initDatabase();
+  app.listen(port, () => {
+    console.log(`Servidor disponível em http://localhost:${port}`);
+  });
+}
 
-app.listen(port, () => {
-  console.log(`Servidor disponível em http://localhost:${port}`);
+startServer().catch((error) => {
+  console.error('Falha ao iniciar o servidor:', error);
+  process.exitCode = 1;
 });
