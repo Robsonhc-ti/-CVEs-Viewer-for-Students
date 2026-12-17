@@ -58,3 +58,39 @@ test('usa CVSS v3.0 quando a resposta não contém v3.1', () => {
   const vector = formatAttackVector('CVSS:3.0/AV:L/AC:H/PR:L/UI:R/S:U/C:L/I:L/A:N');
   assert.equal(vector, 'Local • Privilégios Baixos • Requer Interação do Usuário');
 });
+
+test('usa descrição real e infere o produto quando a NVD não fornece CPE', () => {
+  const description = 'A vulnerability was found in OpenSSL before 3.0.8, allowing a remote attacker to cause a denial of service.';
+  const cve = normalizeNvdCve({
+    cve: {
+      id: 'CVE-2025-54321',
+      descriptions: [{ lang: 'en', value: description }],
+      configurations: [],
+    },
+  });
+
+  assert.equal(cve.resumo, description);
+  assert.equal(cve.description, description);
+  assert.match(cve.title, /^OpenSSL — /);
+  assert.equal(cve.cpes[0].product, 'OpenSSL');
+  assert.equal(cve.cpes[0].inferredFromDescription, true);
+  assert.equal(cve.cpes[0].cpe, null);
+});
+
+test('prioriza a descrição em português e usa seus primeiros 80 caracteres no título', () => {
+  const portugueseDescription = 'Falha de validação encontrada no componente de autenticação desta aplicação, permitindo acesso indevido.';
+  const cve = normalizeNvdCve({
+    cve: {
+      id: 'CVE-2025-54322',
+      descriptions: [
+        { lang: 'en', value: 'An English description that should not take priority.' },
+        { lang: 'pt', value: portugueseDescription },
+      ],
+      configurations: [],
+    },
+  });
+
+  assert.equal(cve.resumo, portugueseDescription);
+  assert.equal(cve.title, portugueseDescription.slice(0, 80));
+  assert.equal(cve.cpes.length, 0);
+});

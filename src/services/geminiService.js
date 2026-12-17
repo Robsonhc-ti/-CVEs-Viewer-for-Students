@@ -1,7 +1,12 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenAI } from '@google/genai';
 
-const MODEL_NAME = 'gemini-2.5-flash';
+const MODEL_NAME = 'gemini-3.5-flash-lite';
+const FALLBACK_MODEL_NAME = 'gemini-2.5-flash-lite';
+const MAX_RETRIES = 2;
+const RETRY_DELAY_MS = 1500;
 const MAX_DESCRIPTION_LENGTH = 12000;
+let aiClient;
+let aiClientKey;
 
 export function isGeminiConfigured() {
   return Boolean(process.env.GEMINI_API_KEY?.trim());
@@ -19,15 +24,12 @@ export async function generateCveDetails(cve) {
     `Dados da CVE:\n${JSON.stringify(toGeminiCveContext(cve))}`,
   ].join('\n\n');
 
-  const result = await getModel().generateContent({
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: {
-      temperature: 0.2,
-      maxOutputTokens: 1400,
-      responseMimeType: 'application/json',
-    },
+  const response = await callGeminiWithFallback(prompt, {
+    temperature: 0.2,
+    maxOutputTokens: 1400,
+    responseMimeType: 'application/json',
   });
-  return parseJsonResponse(result.response.text());
+  return parseJsonResponse(response.text ?? '');
 }
 
 export async function generateTutorAnswer({ cve, details, message, history }) {
@@ -56,19 +58,68 @@ export async function generateTutorAnswer({ cve, details, message, history }) {
     `Pergunta atual:\n${message}`,
   ].join('\n\n');
 
-  const result = await getModel().generateContent({
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.35, maxOutputTokens: 700 },
-  });
-  const answer = result.response.text().trim();
+  const response = await callGeminiWithFallback(prompt, { temperature: 0.35, maxOutputTokens: 700 });
+  const answer = response.text?.trim() ?? '';
   if (!answer) throw new Error('O Gemini retornou uma resposta vazia.');
   return answer;
 }
 
-function getModel() {
+export async function callGeminiWithFallback(prompt, config = {}) {
+  const ai = getAi();
+  try {
+    return await generateWithRetries(ai, MODEL_NAME, prompt, config);
+  } catch (error) {
+    if (getHttpStatus(error) !== 503) throw error;
+    console.warn(`${MODEL_NAME} permaneceu indisponível após retries; tentando ${FALLBACK_MODEL_NAME}.`);
+    try {
+      return await generateWithRetries(ai, FALLBACK_MODEL_NAME, prompt, config);
+    } catch (fallbackError) {
+      throw new Error(
+        `O modelo principal e o modelo de fallback falharam: ${fallbackError.message}`,
+        { cause: fallbackError },
+      );
+    }
+  }
+}
+
+async function generateWithRetries(ai, model, prompt, config) {
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+    try {
+      return await ai.models.generateContent({ model, contents: prompt, config });
+    } catch (error) {
+      const status = getHttpStatus(error);
+      if (![429, 503].includes(status) || attempt === MAX_RETRIES) throw error;
+
+      const delay = RETRY_DELAY_MS * 2 ** attempt;
+      console.warn(`${model} retornou HTTP ${status}; nova tentativa em ${delay} ms.`);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+
+  throw new Error(`Não foi possível gerar conteúdo com ${model}.`);
+}
+
+function getHttpStatus(error) {
+  const candidates = [error?.status, error?.code, error?.cause?.status, error?.cause?.code];
+  for (const candidate of candidates) {
+    if (Number(candidate) === 429 || Number(candidate) === 503) return Number(candidate);
+  }
+
+  const details = `${error?.status ?? ''} ${error?.code ?? ''} ${error?.message ?? ''}`.toUpperCase();
+  if (/\b503\b|UNAVAILABLE/.test(details)) return 503;
+  if (/\b429\b|RESOURCE_EXHAUSTED|TOO MANY REQUESTS/.test(details)) return 429;
+  return null;
+}
+
+function getAi() {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error('GEMINI_API_KEY não está configurada.');
-  return new GoogleGenerativeAI(apiKey).getGenerativeModel({ model: MODEL_NAME });
+  if (!aiClient || aiClientKey !== apiKey) {
+    const ai = new GoogleGenAI({ apiKey });
+    aiClient = ai;
+    aiClientKey = apiKey;
+  }
+  return aiClient;
 }
 
 function toGeminiCveContext(cve) {

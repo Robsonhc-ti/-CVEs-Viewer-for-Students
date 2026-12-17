@@ -11,7 +11,7 @@ Aplicação local para monitoramento didático de vulnerabilidades, conectando C
 
 O feed consulta a NVD 2.0 para CVEs publicados nos últimos sete dias e cruza os resultados com o catálogo público CISA KEV. As respostas NVD ficam em cache por 15 minutos e o catálogo KEV por uma hora. Se a NVD estiver indisponível, a aplicação usa os dados demonstrativos de `src/data/mockCves.js`.
 
-O Gemini (`gemini-2.5-flash`) gera o resumo em Português, recomendações, explicação CWE, relações CAPEC e respostas contextuais do tutor. Sem chave ou diante de falha do serviço, o backend usa o conteúdo local e registra um aviso no console. Os resultados de dossiê ficam em cache em memória por CVE. Não há banco de dados; confirme versões, impacto e recomendações nos avisos oficiais antes de decisões operacionais.
+O Gemini (`gemini-3.5-flash-lite`), integrado pelo SDK oficial `@google/genai`, gera o resumo em Português, recomendações, explicação CWE, relações CAPEC e respostas contextuais do tutor. Sem chave ou diante de falha do serviço, o backend usa o conteúdo local e registra um aviso no console. Os resultados de dossiê ficam em cache em memória por CVE. Não há banco de dados; confirme versões, impacto e recomendações nos avisos oficiais antes de decisões operacionais.
 
 ## Rotas locais
 

@@ -14,9 +14,12 @@ export async function createTutorReply({ cve, message, history = [] }) {
 
   try {
     const answer = await generateTutorAnswer({ cve, details, message, history: recentHistory });
+    if (typeof answer !== 'string' || !answer.trim()) {
+      throw new Error('O Gemini retornou uma resposta vazia.');
+    }
     return { message: answer };
   } catch (error) {
-    console.warn(`Falha na resposta do Gemini para ${cve.id}; usando resposta local: ${error.message}`);
+    console.warn(`Falha no Gemini para ${cve.id} após retries/fallback disponíveis; usando resposta local: ${error.message}`);
     return { message: createLocalReply({ cve: { ...cve, solucoes: details.solucoes, capecs: details.capecs }, message, history: recentHistory }) };
   }
 }

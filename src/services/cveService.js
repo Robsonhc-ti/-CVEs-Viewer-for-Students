@@ -4,7 +4,7 @@ import { getKevCveIds } from './kevService.js';
 
 const NVD_URL = 'https://services.nvd.nist.gov/rest/json/cves/2.0';
 const CACHE_TTL_MS = 15 * 60 * 1000;
-const REQUEST_TIMEOUT_MS = 12000;
+const REQUEST_TIMEOUT_MS = 25000;
 
 let cachedCves = null;
 let cacheExpiresAt = 0;
@@ -54,7 +54,7 @@ export async function getCveById(id) {
     if (!item) return null;
     return normalizeNvdCve(item, await getKevCveIds());
   } catch (error) {
-    console.warn(`Não foi possível buscar ${normalizedId} na NVD: ${error.message}`);
+    console.error(`Não foi possível buscar ${normalizedId} na NVD:`, error);
     return null;
   }
 }
@@ -83,26 +83,29 @@ async function refreshRecentCves() {
       .map((item) => normalizeNvdCve(item, kevIds))
       .sort((first, second) => second.date.localeCompare(first.date));
   } catch (error) {
-    console.warn(`Falha ao consultar a NVD; usando dados simulados: ${error.message}`);
+    console.error('Falha ao consultar a NVD; usando dados simulados:', error);
     return [...mockCves].sort((first, second) => second.date.localeCompare(first.date));
   }
 }
 
 async function fetchNvd(extraParams = {}) {
   const now = new Date();
-  const start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const start = new Date(now.getTime() - 5 * 24 * 60 * 60 * 1000);
   const url = new URL(NVD_URL);
+  url.searchParams.set('resultsPerPage', '30');
 
   if (!extraParams.cveId) {
-    url.searchParams.set('pubStartDate', start.toISOString().replace(/\.\d{3}Z$/, 'Z'));
-    url.searchParams.set('pubEndDate', now.toISOString().replace(/\.\d{3}Z$/, 'Z'));
-    url.searchParams.set('resultsPerPage', '2000');
+    url.searchParams.set('pubStartDate', formatNvdDate(start));
+    url.searchParams.set('pubEndDate', formatNvdDate(now));
   }
   for (const [key, value] of Object.entries(extraParams)) {
     url.searchParams.set(key, value);
   }
 
-  const headers = { Accept: 'application/json' };
+  const headers = {
+    Accept: 'application/json',
+    'User-Agent': 'cve-study-monitor/1.0',
+  };
   if (process.env.NVD_API_KEY?.trim()) headers.apiKey = process.env.NVD_API_KEY.trim();
 
   const response = await fetch(url, {
@@ -115,6 +118,10 @@ async function fetchNvd(extraParams = {}) {
     throw new Error('A resposta da NVD não contém uma lista de vulnerabilidades.');
   }
   return data;
+}
+
+function formatNvdDate(date) {
+  return date.toISOString().replace(/\.\d{3}Z$/, '.000Z');
 }
 
 function normalize(value) {

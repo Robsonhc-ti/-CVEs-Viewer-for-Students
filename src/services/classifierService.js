@@ -26,23 +26,41 @@ export function normalizeNvdCve(item, kevIds = new Set()) {
 
   const metrics = extractCvss(cve.metrics);
   const weaknesses = extractWeaknesses(cve.weaknesses);
+  const sourceDescription = getNvdDescription(cve.descriptions);
   const cpes = extractCpes(cve.configurations);
+  if (!cpes.length) {
+    const product = extractProductFromDescription(sourceDescription);
+    if (product) {
+      cpes.push({
+        technology: mapTechnology('', product, 'a'),
+        product,
+        version: 'Versão não especificada',
+        cpe: null,
+        criteria: null,
+        inferredFromDescription: true,
+      });
+    }
+  }
   const products = [...new Set(cpes.map(({ product }) => product).filter(Boolean))];
-  const primaryProduct = products[0] ?? 'produto não especificado';
+  const primaryProduct = products[0] ?? '';
   const attackType = classifyAttack({
     cweIds: weaknesses.map(({ id }) => id),
     vector: metrics.vector,
-    description: getEnglishDescription(cve.descriptions),
+    description: sourceDescription,
     severity: metrics.severity,
   });
-  const sourceDescription = getEnglishDescription(cve.descriptions);
   const id = cve.id.toUpperCase();
   const exploited = kevIds.has(id);
+  const cleanDescription = cleanNvdDescription(sourceDescription);
+  const title = primaryProduct
+    ? `${primaryProduct} — ${attackType}`
+    : cleanDescription.slice(0, 80) || id;
 
   return {
     id,
     date: (cve.published ?? cve.lastModified ?? '').slice(0, 10),
-    title: `Vulnerabilidade em ${primaryProduct}`,
+    title,
+    titulo: title,
     severity: metrics.severity,
     cvss: metrics.score,
     attackVector: formatAttackVector(metrics.vector),
@@ -50,7 +68,8 @@ export function normalizeNvdCve(item, kevIds = new Set()) {
     tipoAtaque: attackType,
     exploited,
     exploracaoAtiva: exploited,
-    description: `A NVD registrou uma vulnerabilidade em ${primaryProduct}. Consulte o dossiê para entender a causa e as recomendações de correção.`,
+    description: cleanDescription,
+    resumo: cleanDescription,
     sourceDescription,
     cpes,
     solucoes: [],
@@ -192,6 +211,38 @@ function humanizeVersion(version, match) {
   return [exact, ...range].join(' · ') || 'Versões correspondentes ao CPE';
 }
 
+function extractProductFromDescription(description) {
+  const text = cleanNvdDescription(description);
+  if (!text) return '';
+
+  const end = String.raw`(?=\s+(?:before|through|prior to|up to|which|that|when|where|allows?|allowed|can|could|may|enables?|enabled|permits?|permitted|is|are|has|have)\b|[,;.!?]|$)`;
+  const patterns = [
+    new RegExp(String.raw`\bfound\s+in\s+(.+?)${end}`, 'i'),
+    new RegExp(String.raw`\baffecting\s+(.+?)${end}`, 'i'),
+    new RegExp(String.raw`\b(?:vulnerability|issue|bug|flaw|problem|defect|error)\b(?:\s+\w+){0,3}?\s+in\s+(.+?)${end}`, 'i'),
+    new RegExp(String.raw`\bin\s+(.+?)${end}`, 'i'),
+  ];
+
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (!match) continue;
+    const product = match[1]
+      .replace(/^(?:the|a|an)\s+/i, '')
+      .replace(/\s+(?:software|application|library)$/i, '')
+      .replace(/\s+versions?$/i, '')
+      .trim();
+    if (product && product.length <= 120) return product;
+  }
+  return '';
+}
+
+function cleanNvdDescription(description) {
+  return String(description ?? '')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function extractWeaknesses(weaknesses = []) {
   const entries = [];
   const seen = new Set();
@@ -235,10 +286,12 @@ function safeHostLabel(url) {
   }
 }
 
-function getEnglishDescription(descriptions = []) {
+function getNvdDescription(descriptions = []) {
   return (
+    descriptions.find(({ lang }) => lang === 'pt')?.value ??
     descriptions.find(({ lang }) => lang === 'en')?.value ??
-    descriptions.find(({ lang }) => lang?.startsWith('en'))?.value ??
+    descriptions.find(({ lang }) => typeof lang === 'string' && lang.toLowerCase().startsWith('pt-'))?.value ??
+    descriptions.find(({ lang }) => typeof lang === 'string' && lang.toLowerCase().startsWith('en-'))?.value ??
     descriptions[0]?.value ??
     ''
   );
