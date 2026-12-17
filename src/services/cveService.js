@@ -1,5 +1,6 @@
 import { mockCves } from '../data/mockCves.js';
 import { normalizeNvdCve } from './classifierService.js';
+import { traduzirLoteCves } from './geminiService.js';
 import { getKevCveIds } from './kevService.js';
 
 const NVD_URL = 'https://services.nvd.nist.gov/rest/json/cves/2.0';
@@ -79,9 +80,10 @@ async function getRecentCves() {
 async function refreshRecentCves() {
   try {
     const [data, kevIds] = await Promise.all([fetchNvd(), getKevCveIds()]);
-    return (data.vulnerabilities ?? [])
+    const cves = (data.vulnerabilities ?? [])
       .map((item) => normalizeNvdCve(item, kevIds))
       .sort((first, second) => second.date.localeCompare(first.date));
+    return await traduzirLoteCves(cves);
   } catch (error) {
     console.error('Falha ao consultar a NVD; usando dados simulados:', error);
     return [...mockCves].sort((first, second) => second.date.localeCompare(first.date));
